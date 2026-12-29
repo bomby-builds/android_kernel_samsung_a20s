@@ -1,0 +1,58 @@
+name: bootstrap-kernel-tree
+# One-time (re-runnable) creation of the real kernel source branch.
+# Clones FP3 lineage-22.2 kernel + Samsung A20s kernel, applies
+# scripts/port.sh + SMEM fix + a20s defconfig, pushes the resulting
+# full tree to branch a20s-infinityx-4.9 in THIS repo.
+# Run manually from bomby-muse/android_kernel_samsung_a20s.
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Overwrite a20s-infinityx-4.9 if it already exists"
+        type: boolean
+        default: false
+permissions:
+  contents: write
+jobs:
+  bootstrap:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Clone FP3 kernel (4.9.337) + Samsung A20s source
+        run: |
+          git clone --depth 1 -b lineage-22.2 https://github.com/LineageOS/android_kernel_fairphone_sdm632 kernel
+          git clone --depth 1 https://github.com/GalaxyA20s/android_kernel_samsung_a20s samsung
+          git -C kernel log -1 --format='FP3 base: %H %s'
+          git -C samsung log -1 --format='Samsung base: %H %s'
+      - name: Port Samsung drivers + SMEM fix + defconfig
+        run: |
+          cp scripts/port.sh kernel/
+          cp scripts/apply-smem-fix.py kernel/
+          cd kernel && bash port.sh ../samsung
+          python3 apply-smem-fix.py
+          # Generate a20s_infinityx_defconfig = FP3 defconfig + fragment
+          cp arch/arm64/configs/lineageos_FP3_defconfig arch/arm64/configs/a20s_infinityx_defconfig
+          cat ../arch/arm64/configs/a20s.fragment >> arch/arm64/configs/a20s_infinityx_defconfig
+          cat /tmp/a20s-fragment.config >> arch/arm64/configs/a20s_infinityx_defconfig || true
+          grep -E 'LOCALVERSION|APPENDED_DTB|PRONTO_WLAN' arch/arm64/configs/a20s_infinityx_defconfig
+          rm -f port.sh apply-smem-fix.py
+          # Keep bootstrap docs/scripts visible in the source branch too
+          mkdir -p a20s && cp -r ../scripts ../docs ../README.md a20s/ || true
+      - name: Commit tree to a20s-infinityx-4.9 branch
+        env:
+          FORCE: ${{ inputs.force }}
+        run: |
+          cd kernel
+          rm -rf .git
+          git init -b a20s-infinityx-4.9
+          git config user.email "bomby@muse.ai"
+          git config user.name "bomby-muse"
+          git add -A
+          git commit -q -m "a20s: FP3 4.9.337 base + Samsung touch/fingerprint/DTS port, SMEM fix, a20s_infinityx_defconfig (stock clocks, DTB pair sda450+sdm450)"
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          if [ "$FORCE" = "true" ]; then
+            git push -f origin a20s-infinityx-4.9
+          else
+            git push origin a20s-infinityx-4.9
+          fi
+          echo "Pushed a20s-infinityx-4.9 to ${{ github.repository }}"

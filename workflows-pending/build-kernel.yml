@@ -1,0 +1,34 @@
+name: build-kernel
+# Build Image.gz-dtb + modules from the a20s-infinityx-4.9 source branch.
+# Modules come from the same compilation as the kernel (vermagic/CRC match).
+on:
+  workflow_dispatch:
+  push:
+    branches: [a20s-infinityx-4.9]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: a20s-infinityx-4.9
+      - name: Install toolchain
+        run: sudo apt-get update && sudo apt-get install -y clang lld llvm gcc-aarch64-linux-gnu device-tree-compiler
+      - name: Build kernel + modules (stock clocks)
+        run: |
+          export ARCH=arm64 SUBARCH=arm64 HOSTCC=gcc KBUILD_BUILD_USER=bomby KBUILD_BUILD_HOST=a20s
+          make O=out a20s_infinityx_defconfig LLVM=1 CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu-
+          make O=out olddefconfig LLVM=1 CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu-
+          grep -E 'LOCALVERSION=|APPENDED_DTB_IMAGE_NAMES|PRONTO_WLAN|CGROUP_PIDS' out/.config
+          make O=out -j$(nproc) LLVM=1 CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- KCFLAGS=-integrated-as DTC_EXT=/usr/bin/dtc Image.gz-dtb modules
+          ls -lh out/arch/arm64/boot/Image.gz-dtb
+          find out -name '*.ko' | sort
+      - uses: actions/upload-artifact@v4
+        with:
+          name: a20s-kernel
+          path: |
+            out/arch/arm64/boot/Image.gz-dtb
+            out/**/*.ko
+            out/.config

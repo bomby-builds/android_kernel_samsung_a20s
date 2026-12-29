@@ -1,0 +1,14 @@
+# A20s config fragment, applied over lineageos_FP3_defconfig at bootstrap
+# to generate a20s_infinityx_defconfig. Stock clocks only.
+CONFIG_LOCALVERSION="-a20s-fresh"
+CONFIG_BUILD_ARM64_APPENDED_DTB_IMAGE=y
+CONFIG_BUILD_ARM64_APPENDED_DTB_IMAGE_NAMES="qcom/sda450 qcom/sdm450"
+CONFIG_PRONTO_WLAN=y
+CONFIG_CGROUP_PIDS=y
+CONFIG_DEVTMPFS=y
+CONFIG_DEVTMPFS_MOUNT=y
+# Samsung touch/fingerprint fragment lines are appended from
+# a20s_eur_open_defconfig by scripts/port.sh at bootstrap time
+# (TOUCHSCREEN_ILI/FTS/FOCAL, FINGERPRINT/EGIS/FPC/CHIPONE, SEC_*).
+# TODO after first build: fold the generated fragment back into this file
+# so the defconfig is fully reproducible from this repo alone.
