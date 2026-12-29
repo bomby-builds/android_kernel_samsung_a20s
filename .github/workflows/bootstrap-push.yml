@@ -2,6 +2,7 @@ name: bootstrap-push
 on: workflow_dispatch
 permissions:
   contents: write
+  workflows: write
 jobs:
   push:
     runs-on: ubuntu-22.04
